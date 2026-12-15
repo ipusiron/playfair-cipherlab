@@ -828,6 +828,7 @@ class UI {
         
         // 同一ペア処理モードのトグル変更時の処理
         samePairModeToggle.addEventListener('change', () => {
+            this.invalidate('encryption');
             if (samePairModeToggle.checked) {
                 modeOnSettings.classList.remove('hidden');
                 modeOffSettings.classList.add('hidden');
@@ -1347,7 +1348,15 @@ class UI {
         });
     }
 
+    clearAnswerFeedback(id) {
+        const result = document.getElementById(id);
+        delete this.notices[id];
+        result.textContent = '';
+        result.className = 'answer-result';
+    }
+
     setupEncipherChallenges() {
+        document.getElementById('encipher-answer').addEventListener('input', () => this.clearAnswerFeedback('encipher-result'));
         document.getElementById('encipher-select').addEventListener('change', event => this.loadEncipher(event.target.value));
         document.getElementById('encipher-check').addEventListener('click', () => this.checkEncipher());
         document.getElementById('encipher-hint').addEventListener('click', () => {
@@ -1364,8 +1373,7 @@ class UI {
         this.currentEncipher = this.exerciseManager.getChallenges('encryption').find(item => item.id === id) || null;
         this.loaded = this.currentEncipher ? { kind: 'encipher', id } : null;
         document.getElementById('encipher-answer').value = '';
-        delete this.notices['encipher-result'];
-        document.getElementById('encipher-result').textContent = '';
+        this.clearAnswerFeedback('encipher-result');
         this.renderEncipher();
     }
 
@@ -1441,6 +1449,7 @@ class UI {
     }
 
     setupDecryptionExercises() {
+        document.getElementById('challenge-answer').addEventListener('input', () => this.clearAnswerFeedback('answer-result'));
         const typeSelect = document.getElementById('practice-type');
         const practiceSelect = document.getElementById('practice-list');
         const loadButton = document.getElementById('load-practice');
@@ -1622,7 +1631,7 @@ class UI {
         document.getElementById('check-answer').disabled = false;
         document.getElementById('hint-button').disabled = false;
         
-        document.getElementById('answer-result').textContent = '';
+        this.clearAnswerFeedback('answer-result');
         document.getElementById('hint-display').replaceChildren();
         document.getElementById('hint-display').classList.add('hidden');
         document.getElementById('hint-display').dataset.hintIndex = this.hintsUsed[challenge.id] || 0;
@@ -1908,7 +1917,7 @@ class UI {
         document.getElementById('load-practice').disabled = true;
         document.getElementById('challenge-info').classList.add('hidden');
         document.getElementById('answer-check').classList.add('hidden');
-        document.getElementById('answer-result').textContent = '';
+        this.clearAnswerFeedback('answer-result');
         this.currentChallenge = null;
         this.selectedChallenge = null;
         this.loaded = null;

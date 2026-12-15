@@ -1,5 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const { ExerciseManager } = require('../js/exercises.js');
 const { PlayfairCore: core } = require('../js/cipher.js');
 
@@ -124,4 +127,52 @@ test('answer validation has no progress side effects and always returns the chal
     }
     assert.equal(manager.getProgress, undefined);
     assert.equal(manager.progress, undefined);
+});
+
+const source = fs.readFileSync(path.join(__dirname, '../js/ui.js'), 'utf8');
+
+function fixture() {
+    const controls = new Map();
+    function getElementById(id) {
+        if (!controls.has(id)) {
+            const control = new EventTarget();
+            control.classList = { add() {}, remove() {} };
+            controls.set(id, control);
+        }
+        return controls.get(id);
+    }
+    const UI = vm.runInNewContext(source + '\nUI;', { document: { getElementById }, clearInterval });
+    const ui = Object.create(UI.prototype);
+    ui.notices = {};
+    ui.render = ui.renderEncipher = () => {};
+    return { ui, get: getElementById };
+}
+
+test('changing same-pair mode stops playback and discards the old encryption result', () => {
+    const { ui, get } = fixture();
+    ui.setupEncryption();
+    const state = { timerId: null, playing: true, steps: ['AB'], done: 1 };
+    ui.playback = { encryption: state };
+    ui.results = { encryption: 'AB' };
+    get('same-pair-mode').dispatchEvent(new Event('change'));
+    assert.equal(state.playing, false);
+    assert.equal(state.steps.length, 0);
+    assert.equal(state.done, 0);
+    assert.equal(ui.results.encryption, null);
+});
+
+test('editing an answer clears its old grade and the notice used for language changes', () => {
+    const { ui, get } = fixture();
+    ui.setupEncipherChallenges();
+    ui.setupDecryptionExercises();
+    for (const [input, id] of [['encipher-answer', 'encipher-result'], ['challenge-answer', 'answer-result']]) {
+        ui.notices[id] = 'answer.incorrect';
+        const result = get(id);
+        result.className = 'answer-result incorrect';
+        result.textContent = 'Incorrect';
+        get(input).dispatchEvent(new Event('input'));
+        assert.equal(result.textContent, '');
+        assert.equal(result.className, 'answer-result');
+        assert.equal(id in ui.notices, false);
+    }
 });
